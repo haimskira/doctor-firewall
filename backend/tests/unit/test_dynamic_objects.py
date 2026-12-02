@@ -10,6 +10,7 @@ from typing import Any, cast
 
 from app.analysis.dynamic import (
     DYNAMIC_MIN,
+    NEAR_LIMIT,
     DynamicCatalog,
     DynamicObject,
     recommend_dynamic_objects,
@@ -138,6 +139,16 @@ def test_many_objects_listed_in_a_rule_side_are_a_candidate_too() -> None:
     assert dyn["source"]["side"] == "destination"
     assert dyn["name"] == "DYN-RULE-7-DST"
     assert draft.preview["after"][0]["fields"]["dst_dyn"] == ["DYN-RULE-7-DST"]
+
+
+def test_a_rule_side_close_to_the_fmc_limit_is_flagged_and_ranked_higher() -> None:
+    hosts = [f"10.60.{i // 200}.{i % 200 + 1}/32" for i in range(NEAR_LIMIT)]
+    near = [Ref(None, h, h, "address") for h in hosts]
+    (crowded,) = _run({}, [_rule(1, {"src_net": near})], _catalog())
+    assert "dynamic_field_near_limit" in crowded.warnings
+    (plain,) = _run({}, [_rule(2, {"src_net": near[: DYNAMIC_MIN + 5]})], _catalog())
+    assert "dynamic_field_near_limit" not in plain.warnings
+    assert crowded.priority > plain.priority
 
 
 def test_small_lists_disabled_and_truncated_cases() -> None:

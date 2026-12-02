@@ -20,7 +20,7 @@
     "cytoscape": "3.34.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-router-dom": "7.18.4",
+    "react-router-dom": "7.18.5",
     "swagger-ui-dist": "5.17.14"
   },
   "devDependencies": {
@@ -43,6 +43,7 @@
     "vitest": "5.0.5"
   },
   "overrides": {
-    "minimatch": "11.0.3"
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.8"
   }
 }

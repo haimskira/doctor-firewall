@@ -58,6 +58,10 @@ RECOMMENDATION_KINDS = (
     "fastpath_candidate",
     # A large address list in rules that a dynamic object could carry (advisory only).
     "use_dynamic_object",
+    # Address objects listed in a rule field merged exactly (fewer ACEs, no flow changes).
+    "compact_rule_field",
+    # Address objects summarised into the network holding them (wider: more addresses match).
+    "summarize_network",
 )
 # What a recommendation does to traffic. Behaviour-preserving changes leave every flow's verdict
 # (and inspection) as it was — the batch verifier proves it before and after deployment.
@@ -74,6 +78,8 @@ BEHAVIOR_CHANGING = frozenset(
         "fastpath_candidate",
         # The dynamic object's content is managed outside the FMC and changes at runtime.
         "use_dynamic_object",
+        # The summary network also holds addresses the objects did not.
+        "summarize_network",
     }
 )
 

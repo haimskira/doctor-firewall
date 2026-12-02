@@ -3,6 +3,37 @@
 Short records of choices that deviate from, or refine, the specification and the agreed
 decisions. Newest first.
 
+### D-035 — Address objects summarised into a network: exact, or wider within limits
+Many hosts / networks of one segment listed one by one cost one ACE each and hide the segment.
+`app/analysis/summarize.py`:
+* `compact_rule_field` (no traffic change) — `compact_group`'s rewrite on the address objects
+  listed directly in a rule's source / destination: covered objects go, touching ones merge.
+* `summarize_network` (changes access) — objects in a rule field, or direct members of a
+  network group, replaced by the network holding them although they do not fill it. The
+  operator chose the bound: at least 3 objects filling at least 1/8 of the network (32 hosts of
+  a /24, three /24s of a /22), never wider than /16 (IPv6 /48), and never when the asset table
+  shows another system or tier among the added addresses. We added: a sparsely filled network
+  may add at most 256 addresses (one /24) unless the objects fill half of it — 1/8 alone would
+  turn three /24s into a /20; the smallest network holding the objects is the candidate (three
+  consecutive hosts become a /30, not a /28); an object another one covers does not count; a
+  group is widened only when every rule using it (directly or through parents) is an access /
+  prefilter rule and no static route uses it (NAT / decryption scope never widens). Added
+  addresses the asset table does not know are flagged (`summary_unclassified`).
+An existing object with the network's value is reused, else one is created (naming convention).
+Both kinds may come for one rule; they rewrite the same field, so staging holds the second.
+
+### D-034 — At most 200 objects per rule field
+The FMC accepts at most 200 objects per match criterion of a rule (source networks, destination
+networks, ports, zones ...; objects and literals count, a group counts once — Cisco, "Guidelines
+and limitations for access control rules"). `RULE_FIELD_MAX` in `app/enforce/plan.py`:
+* every plan that would grow a rule field past it is blocked (`rule_field_limit`) — a merge,
+  tightening to the networks behind a zone, splitting a group into its tiers;
+* `merge_rules` splits a run of mergeable rules so each merged rule keeps at most 200 sources
+  (adjacent rules with the same key: merging them in parts is as safe as merging them all);
+* `use_dynamic_object` flags a rule side listing 160+ objects (80 % of the limit) with
+  `dynamic_field_near_limit` and ranks it higher: one dynamic object frees that room.
+A field already above the limit (an older FMC) may still shrink.
+
 ### D-033 — Asset discovery from cross-checked evidence, never from a site's names
 The name-only bootstrap suggested one unconfirmed row per address (40,000 rows at a customer) and
 knew nothing of segments. Discovery (`app/analysis/discovery.py`, `POST /api/assets/discover`)

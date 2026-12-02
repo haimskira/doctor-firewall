@@ -13,7 +13,9 @@ collection time):
   given) and let the orchestrator / connector that owns the list keep it current.
 
 The recommendation never changes anything: its plan is blocked (``dynamic_object_manual``) so it
-can be accepted as a decision but never staged. A dynamic object's content changes at runtime,
+can be accepted as a decision but never staged. A rule side close to the FMC's limit of
+:data:`~app.enforce.plan.RULE_FIELD_MAX` objects per field is flagged and ranked higher: one
+dynamic object frees that room. A dynamic object's content changes at runtime,
 outside the FMC and without a deploy — every proposal says so.
 """
 
@@ -39,12 +41,14 @@ from app.analysis.recommend import (
     with_status,
 )
 from app.analysis.space import AddressSet
+from app.enforce.plan import RULE_FIELD_MAX
 from app.models.inventory import FwObject, Policy
 
 DYNAMIC_MIN = 50  # addresses (or objects listed in a rule side) that make a candidate
 MATCH_SHARE = 0.8  # share of the addresses a dynamic object must hold to be proposed
 SAMPLE = 20  # addresses listed as missing / extra
 SIDES = (("src_net", "src_dyn"), ("dst_net", "dst_dyn"))
+NEAR_LIMIT = RULE_FIELD_MAX * 4 // 5  # objects in one rule field: close to the FMC's limit
 NAME_PREFIX = "DYN-"
 
 
@@ -194,8 +198,10 @@ def _dynamic_preview(
     }
 
 
-def _warnings(match: Match, tokens: int) -> list[str]:
+def _warnings(match: Match, tokens: int, *, near_limit: bool = False) -> list[str]:
     out = ["dynamic_runtime_content"]
+    if near_limit:
+        out.append("dynamic_field_near_limit")
     if match.missing:
         out.append("dynamic_missing_addresses")
     if match.extra:
@@ -280,6 +286,7 @@ def recommend_dynamic_objects(
     # 2. A rule side that lists many objects directly (no big group behind them).
     for info in live:
         for net_field, _dyn in SIDES:
+            listed = len(info.refs.get(net_field, []))
             refs = [r for r in info.refs.get(net_field, []) if r.object_id not in big]
             if len(refs) < DYNAMIC_MIN:
                 continue
@@ -325,6 +332,7 @@ def recommend_dynamic_objects(
                     extra_targets=[],
                     tokens=tokens,
                     field_only=net_field,
+                    near_limit=listed >= NEAR_LIMIT,
                 )
             )
     return drafts
@@ -343,6 +351,7 @@ def _draft(
     extra_targets: list[dict[str, Any]],
     tokens: int,
     field_only: str | None = None,
+    near_limit: bool = False,
 ) -> Draft:
     befores: list[dict[str, Any]] = []
     afters: list[dict[str, Any]] = []
@@ -363,7 +372,9 @@ def _draft(
         kind="use_dynamic_object",
         principle="large_lists_belong_in_dynamic_objects",
         title=title,
-        priority=_rule_priority(30 if match.kind == "identical" else 20, best_rule),
+        priority=_rule_priority(
+            (30 if match.kind == "identical" else 20) + (15 if near_limit else 0), best_rule
+        ),
         display="split",
         deploy_cost=len(infos) + (1 if match.obj is None else 0),
         targets=extra_targets + [_rule_target(i) for i in infos],
@@ -375,6 +386,6 @@ def _draft(
             "affected_rules": {"total": len(ids), "sample": estate.rule_sample(ids)},
         },
         policy_fmc_id=policy.fmc_id,
-        warnings=_warnings(match, tokens),
+        warnings=_warnings(match, tokens, near_limit=near_limit),
         plan=_plan(lambda pb: pb.block("dynamic_object_manual")),
     )

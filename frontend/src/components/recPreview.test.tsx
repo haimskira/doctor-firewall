@@ -100,4 +100,29 @@ describe('recommendation preview colours', () => {
     const before = around(screen.getByText('Before'), 'div');
     expect(within(before).getByText('H_2').closest('del')).toBeNull();
   });
+
+  it('lists what a summary network replaces and how many addresses it adds', async () => {
+    const r = { ...base, id: 'r', index: 5, name: 'TO_SRV', fields: { dst_net: ['H1', 'H2', 'H3'] } };
+    show(
+      {
+        before: [r],
+        after: [{ ...r, fields: { dst_net: ['NET_10.1.1.0-24'] }, status: 'modified' }],
+        summary: {
+          rows: [
+            { field: 'dst_net', value: '10.1.1.0/24', name: 'NET_10.1.1.0-24', status: 'new', members: ['H1', 'H2'], count: 40, added: 216, exact: false },
+          ],
+          covered: [],
+          added_total: 216,
+          unclassified: false,
+          objects_before: 40,
+          objects_after: 1,
+        },
+      },
+      'split',
+    );
+    expect(await screen.findByText('Summary into networks')).toBeInTheDocument();
+    expect(screen.getByText('Replaces 40 objects and adds 216 addresses.')).toBeInTheDocument();
+    expect(screen.getByText('+216 addresses that do not match today')).toBeInTheDocument();
+    expect(screen.getByText('… and 38 more')).toBeInTheDocument();
+  });
 });

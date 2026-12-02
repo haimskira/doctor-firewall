@@ -565,7 +565,9 @@ export type RecommendationKind =
   | 'remove_disabled_rule'
   | 'compact_group'
   | 'fastpath_candidate'
-  | 'use_dynamic_object';
+  | 'use_dynamic_object'
+  | 'compact_rule_field'
+  | 'summarize_network';
 
 export const RECOMMENDATION_KINDS: readonly RecommendationKind[] = [
   'remove_shadowed_rule',
@@ -591,6 +593,8 @@ export const RECOMMENDATION_KINDS: readonly RecommendationKind[] = [
   'compact_group',
   'fastpath_candidate',
   'use_dynamic_object',
+  'compact_rule_field',
+  'summarize_network',
 ];
 
 export type DecisionStatus = 'accepted' | 'dismissed';
@@ -714,6 +718,32 @@ export interface RecommendationPreview {
   redundant?: { field?: string; removed: string; kept: string; chain: string[] }[];
   /** use_dynamic_object: the address list and the dynamic object it was cross-checked with. */
   dynamic?: DynamicPreview;
+  /** compact_rule_field / summarize_network: the networks that replace the address objects. */
+  summary?: SummaryPreview;
+  /** Every access policy the item belongs to (a group's rules may span several). */
+  policies?: string[];
+}
+
+export interface SummaryRow {
+  /** The rule field (null: the members of a group). */
+  field: string | null;
+  value: string;
+  name: string;
+  status: 'new' | 'kept';
+  members: string[];
+  count: number;
+  /** Addresses the network holds that the objects did not (0: exact). */
+  added: number;
+  exact: boolean;
+}
+
+export interface SummaryPreview {
+  rows: SummaryRow[];
+  covered: { field: string | null; label: string }[];
+  added_total: number;
+  unclassified: boolean;
+  objects_before: number;
+  objects_after: number;
 }
 
 export interface DynamicPreview {

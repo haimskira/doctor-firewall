@@ -27,4 +27,5 @@ export const CHANGING_KINDS: ReadonlySet<RecommendationKind> = new Set<Recommend
   'ssl_decrypt_inbound',
   'fastpath_candidate',
   'use_dynamic_object',
+  'summarize_network',
 ]);

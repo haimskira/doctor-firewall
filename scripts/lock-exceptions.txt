@@ -6,4 +6,5 @@ certifi 2026-10-21 GHSA-6q48-6c7w-9gw2 fix released 2026-10-19; CA bundle from t
 opentelemetry-api 2026-11-19 CVE-2026-126360 fixed in 1.45.2 (earlier CVE-2026-114603 fixed in 1.45.1); runtime dependency of fastapi
 filelock 2026-10-26 CVE-2026-112907 fixed in 4.2.1 (also CVE-2026-112913, CVE-2026-112940); dev/CI only (pip-audit)
 pyasn1 2026-10-28 CVE-2026-119194 fixed in 0.6.5 (also CVE-2026-119195, -119196, -119197); runtime dependency of ldap3
-npm:minimatch 2026-10-28 GHSA-g3hv-75wg-m249 fixed only in 11.x (11.0.3 + @isaacs/nonrecursive-glob-match 1.0.3, same maintainer); dev/lint only (eslint), via package.json overrides; remove the override once eslint depends on ^11
+npm:minimatch 2026-11-11 GHSA-cf2h-pxjq-68xw fixed in 11.0.8 (also GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75; earlier GHSA-g3hv-75wg-m249 fixed only in 11.x); dev/lint only (eslint), via package.json overrides; remove the override once eslint depends on a fixed ^11
+npm:cross-spawn 2026-11-29 GHSA-ghv9-86vm-4v8m fixed in 7.1.2 (published 2026-11-29, under the 14-day floor; diff against 7.0.6 reviewed 2026-12-02: cmd.exe escaping only, same sole maintainer, same dependencies, no install scripts); dev/lint only (eslint, Windows-only flaw), via package.json overrides; remove the override once 7.1.2 is older than 14 days and eslint's range resolves to it

@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from app.enforce.batching import Item, ItemTooLargeError, batch, conflicts, order, separate
-from app.enforce.plan import PlanBuilder, identity, touched
+from app.enforce.plan import RULE_FIELD_MAX, PlanBuilder, identity, touched
 
 RULE = {"policy": "p1", "policy_kind": "access", "id": "r1", "name": "R1"}
 OBJ = {"id": "o1", "type": "Network", "name": "NET_A"}
@@ -53,6 +53,26 @@ def test_plan_builder() -> None:
     assert identity({"literal": "10.0.0.1/32", "literal_kind": "address"}) == "l:10.0.0.1/32"
     pb.create_object("fqdn", "X", value="x.example")
     assert pb.build()["blocked"] == ["unsupported_object_kind:fqdn"]
+
+
+def test_a_plan_never_grows_a_rule_field_past_the_fmc_limit() -> None:
+    refs = [{"id": f"n{i}", "type": "Network", "name": f"N{i}"} for i in range(RULE_FIELD_MAX + 50)]
+    at_limit = refs[:RULE_FIELD_MAX]
+    over = refs[: RULE_FIELD_MAX + 1]
+    fits = _plan(lambda pb: pb.update_rule(RULE, {"src_net": refs[:10]}, {"src_net": at_limit}))
+    assert fits["executable"] is True
+    grows = _plan(lambda pb: pb.update_rule(RULE, {"src_net": refs[:10]}, {"src_net": over}))
+    assert grows["executable"] is False
+    assert grows["blocked"] == ["rule_field_limit"]
+    # Already above (an older FMC, a field we count differently): shrinking it is not blocked.
+    shrinks = _plan(lambda pb: pb.update_rule(RULE, {"src_net": refs}, {"src_net": over}))
+    assert shrinks["executable"] is True
+    created = _plan(
+        lambda pb: pb.create_rule(
+            RULE, {"dst_net": refs[:1]}, insert_after="r1", name="R1_B", new={"dst_net": over}
+        )
+    )
+    assert created["blocked"] == ["rule_field_limit"]
 
 
 def test_touched() -> None:

@@ -9,6 +9,7 @@ import type {
   RecommendationPreview,
   PreviewFieldName,
   RuleRecTag,
+  SummaryPreview,
 } from '../api/types';
 import { useI18n } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/messages';
@@ -41,6 +42,8 @@ const TAG_GROUPS = new Map<RecommendationKind, TagGroup>([
   ['remove_disabled_rule', 'remove'],
   ['compact_group', 'merge'],
   ['use_dynamic_object', 'object'],
+  ['compact_rule_field', 'merge'],
+  ['summarize_network', 'merge'],
 ]);
 
 export function tagGroup(kind: RecommendationKind): TagGroup {
@@ -399,6 +402,48 @@ function DynamicPanel({ dynamic }: { dynamic: DynamicPreview }) {
   );
 }
 
+/** compact_rule_field / summarize_network: which objects each network replaces, and what it adds. */
+function SummaryPanel({ summary }: { summary: SummaryPreview }) {
+  const { t } = useI18n();
+  return (
+    <div className="card dyn-panel">
+      <h3>{t('rec.sum.title')}</h3>
+      <p className="small">
+        {t('rec.sum.objects', { before: summary.objects_before, after: summary.objects_after })}
+        {summary.added_total > 0 && <> · <strong>{t('rec.sum.addedTotal', { count: summary.added_total.toLocaleString() })}</strong></>}
+      </p>
+      {summary.rows.map((row) => (
+        <div key={`${row.field ?? ''}-${row.value}`}>
+          <h4>
+            {row.field !== null && <span className="muted">{t(`field.${row.field as PreviewFieldName}`)} · </span>}
+            <Ltr>{row.value}</Ltr> → <Ltr>{row.name}</Ltr>{' '}
+            <span className="muted small">({t(row.status === 'new' ? 'rec.sum.new' : 'rec.sum.kept')})</span>
+          </h4>
+          <p className="small">
+            {row.exact ? t('rec.sum.exact', { count: row.count }) : t('rec.sum.widens', { count: row.count, added: row.added.toLocaleString() })}
+          </p>
+          <span className="chips-inline">
+            {row.members.map((m) => (
+              <Chip key={m} value={m} mark="del" />
+            ))}
+            {row.count > row.members.length && <span className="muted small">{t('rec.sum.more', { count: row.count - row.members.length })}</span>}
+          </span>
+        </div>
+      ))}
+      {summary.covered.length > 0 && (
+        <div>
+          <h4>{t('rec.sum.covered', { count: summary.covered.length })}</h4>
+          <span className="chips-inline">
+            {summary.covered.map((c) => (
+              <Chip key={`${c.field ?? ''}-${c.label}`} value={c.label} mark="del" />
+            ))}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function RecommendationPreviewView({
   preview,
   view,
@@ -457,6 +502,7 @@ export function RecommendationPreviewView({
           </div>
         ))}
       {preview.dynamic !== undefined && <DynamicPanel dynamic={preview.dynamic} />}
+      {preview.summary !== undefined && <SummaryPanel summary={preview.summary} />}
       {preview.map !== undefined && <MapChange before={preview.map.before} after={preview.map.after} />}
       {preview.rules !== undefined && preview.rules.length > 0 && (
         <div>

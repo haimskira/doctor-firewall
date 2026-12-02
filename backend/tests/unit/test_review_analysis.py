@@ -8,7 +8,7 @@ from typing import Any, cast
 
 import pytest
 
-from app.analysis import inspection
+from app.analysis import inspection, recommend
 from app.analysis.basic import VALUE_KINDS
 from app.analysis.compact import _member
 from app.analysis.expand import Leaves, Resolver, RuleSpace, ace_estimate, build_space
@@ -268,6 +268,25 @@ def test_rules_with_unmodelled_conditions_are_never_merged() -> None:
     assert recommend_merge_rules(cast(Estate, object()), policy, rules) == []
     same = [_info("r1", CATEGORY_ATTRS), _info("r2", CATEGORY_ATTRS)]
     assert recommend_merge_rules(cast(Estate, object()), policy, same) == []
+
+
+def test_a_merge_never_puts_more_sources_in_one_rule_than_the_fmc_allows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runs: list[list[str]] = []
+
+    def merged(_estate: Any, _evaluator: Any, _policy: Any, run: list[RuleInfo]) -> Any:
+        runs.append([i.rule.fmc_id for i in run])
+        return run
+
+    monkeypatch.setattr(recommend, "_merge_draft", merged)
+    rules = [_info(f"r{n}") for n in range(1, 5)]
+    for n, info in enumerate(rules):
+        info.refs["src_net"] = [Ref(f"s{n}-{k}", f"S{n}-{k}") for k in range(80)]
+    policy = Policy(fmc_id="p", name="ACP", kind="access")
+    recommend_merge_rules(cast(Estate, object()), policy, rules)
+    # 80 + 80 sources fit in one rule; a third rule would make 240 (> 200): it starts the next.
+    assert runs == [["r1", "r2"], ["r3", "r4"]]
 
 
 # ------------------------------------------------------------------ object merges

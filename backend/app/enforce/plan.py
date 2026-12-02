@@ -41,6 +41,10 @@ CREATABLE_TYPES = {
     "network_group": "NetworkGroup",
 }
 PLAN_VERSION = 1
+# The FMC accepts at most 200 objects per match criterion of a rule (source networks,
+# destination networks, ports, zones ...): objects and literals count, a group counts once.
+# Cisco, "Guidelines and limitations for access control rules".
+RULE_FIELD_MAX = 200
 
 
 def identity(ref: dict[str, Any]) -> str:
@@ -105,6 +109,14 @@ class PlanBuilder:
         if rule["policy_kind"] not in WRITABLE_RULE_KINDS:
             self.block(f"unsupported_rule_kind:{rule['policy_kind']}")
 
+    def _check_size(
+        self, new: dict[str, list[dict[str, Any]]], old: dict[str, list[dict[str, Any]]]
+    ) -> None:
+        """The FMC would refuse a rule field above its limit: never plan one that grows past it."""
+        for f, refs in new.items():
+            if len(refs) > RULE_FIELD_MAX and len(refs) > len(old.get(f, [])):
+                self.block("rule_field_limit")
+
     def update_rule(
         self,
         rule: dict[str, Any],
@@ -122,6 +134,7 @@ class PlanBuilder:
         }
         if not changed and name is None:
             return
+        self._check_size(changed, old)
         op: dict[str, Any] = {
             "op": "update_rule",
             **self._rule(rule),
@@ -146,6 +159,7 @@ class PlanBuilder:
     ) -> str:
         """A copy of ``source`` (as found at execution) with ``new`` fields, placed after a rule."""
         self._check_kind(source)
+        self._check_size(new, {})
         temp = self.temp()
         self.ops.append(
             {

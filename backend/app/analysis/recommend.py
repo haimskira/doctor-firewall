@@ -58,7 +58,7 @@ from app.analysis.score import PERMIT_ACTIONS, AssetIndex, RuleFacts, ScoreResul
 from app.analysis.semantic import load_assets
 from app.analysis.shadow import verdict
 from app.analysis.space import AddressSet, MatchSpace, PortSet
-from app.enforce.plan import PlanBuilder, identity
+from app.enforce.plan import RULE_FIELD_MAX, PlanBuilder, identity
 from app.models.assets import RuleScore
 from app.models.inventory import (
     ClusterPolicy,
@@ -1100,6 +1100,7 @@ def recommend_merge_rules(estate: Estate, policy: Policy, rules: list[RuleInfo])
     evaluator = Evaluator(estate)
     drafts: list[Draft] = []
     run: list[RuleInfo] = []
+    sources: set[str] = set()  # the run's merged source field (identities)
 
     def eligible(i: RuleInfo) -> bool:
         return i.rule.enabled and i.permit and bool(i.refs.get("src_net")) and not i.unmodelled
@@ -1108,16 +1109,25 @@ def recommend_merge_rules(estate: Estate, policy: Policy, rules: list[RuleInfo])
         if len(run) >= 2:
             drafts.append(_merge_draft(estate, evaluator, policy, list(run)))
         run.clear()
+        sources.clear()
+
+    def take(info: RuleInfo) -> None:
+        run.append(info)
+        sources.update(x.identity for x in info.refs["src_net"])
 
     for info in rules:
         if not info.rule.enabled or shadowed(info):
             continue  # neither takes part in evaluation: matches nothing in between
         if eligible(info) and run and _merge_key(run[-1]) == _merge_key(info):
-            run.append(info)
-            continue
+            merged = sources | {x.identity for x in info.refs["src_net"]}
+            if len(merged) <= RULE_FIELD_MAX:
+                take(info)
+                continue
+            # The merged source would pass the FMC's per-field limit: this rule starts the
+            # next merge instead (adjacent, same key: merging it with its successors is safe).
         flush()
         if eligible(info):
-            run.append(info)
+            take(info)
     flush()
     return drafts
 
@@ -1917,7 +1927,7 @@ def recommend(session: Session, snapshot_id: int) -> dict[str, int]:
     """Recompute all recommendations of a snapshot (idempotent). Caller commits."""
     session.execute(delete(Recommendation).where(Recommendation.snapshot_id == snapshot_id))
     # Phase-6 inspection builds on this module's primitives (imported here: no cycle).
-    from app.analysis import compact, dynamic, inspection, redundancy
+    from app.analysis import compact, dynamic, inspection, redundancy, summarize
 
     estate = Estate(session, snapshot_id)
     drafts: list[Draft] = []
@@ -1927,6 +1937,7 @@ def recommend(session: Session, snapshot_id: int) -> dict[str, int]:
     dynamics = dynamic.DynamicCatalog(estate)
     ordered = sorted(estate.policies.values(), key=lambda p: (p.kind, p.name))
     ace_rules: dict[int, RuleInfo] = {}
+    summary_names = summarize.taken_names(estate)
     for n, policy in enumerate(ordered):
         progress.advance(n, len(ordered))
         if policy.kind not in ("access", "prefilter", "decryption"):
@@ -1942,6 +1953,7 @@ def recommend(session: Session, snapshot_id: int) -> dict[str, int]:
             ace_rules.update((info.rule.id, info) for info in rules)
         if policy.kind in ("access", "prefilter"):
             drafts += redundancy.recommend_redundant_references(estate, policy, rules)
+            drafts += summarize.recommend_rule_summaries(estate, policy, rules, summary_names)
         if policy.kind == "access":
             drafts += recommend_split_rules(estate, policy, rules)
             drafts += recommend_merge_rules(estate, policy, rules)
@@ -1956,9 +1968,9 @@ def recommend(session: Session, snapshot_id: int) -> dict[str, int]:
     drafts += recommend_object_merges(estate)
     members = redundancy.recommend_redundant_members(estate)
     drafts += members
-    drafts += compact.recommend_compact_groups(
-        estate, ace_rules, skip={t["id"] for d in members for t in d.targets}
-    )
+    rewritten = {t["id"] for d in members for t in d.targets}
+    drafts += compact.recommend_compact_groups(estate, ace_rules, skip=rewritten)
+    drafts += summarize.recommend_group_summaries(estate, ace_rules, rewritten, summary_names)
     drafts += recommend_split_groups(estate)
     drafts += renames
     drafts += recommend_literals(estate)

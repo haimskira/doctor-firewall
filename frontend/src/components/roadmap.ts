@@ -12,6 +12,7 @@ export const PHASE_OF: Record<RecommendationKind, Phase> = {
   remove_redundant_reference: 'objects',
   remove_redundant_member: 'objects',
   compact_group: 'objects',
+  compact_rule_field: 'objects',
   literal_to_object: 'objects',
   rename_role: 'objects',
   rename_convention: 'objects',
@@ -27,6 +28,7 @@ export const PHASE_OF: Record<RecommendationKind, Phase> = {
   ssl_decrypt_inbound: 'access',
   fastpath_candidate: 'access',
   use_dynamic_object: 'access',
+  summarize_network: 'access',
   remove_unused_object: 'closing',
 };
 

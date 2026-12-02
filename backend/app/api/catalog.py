@@ -31,6 +31,7 @@ RECOMMENDATIONS: dict[str, str] = {
     "remove_redundant_reference": "Drop a rule reference already inside another referenced group.",
     "remove_redundant_member": "Drop a group member already reachable through a nested group.",
     "compact_group": "Same addresses / ports with fewer group members (fewer ACEs).",
+    "compact_rule_field": "Same addresses with fewer address objects in a rule field (fewer ACEs).",
     "literal_to_object": "Replace an inline value in rules with an (existing or new) object.",
     "rename_role": "Name an address-named group after the system / tier it serves.",
     "rename_convention": "Rename an object or rule to the naming convention.",
@@ -47,6 +48,10 @@ RECOMMENDATIONS: dict[str, str] = {
     "use_dynamic_object": (
         "Advisory: carry a large address list (50+) in a dynamic object, cross-checked with the"
         " dynamic objects' content; never executed."
+    ),
+    "summarize_network": (
+        "Summarise address objects into the network holding them (32+ hosts -> /24, three /24s"
+        " -> /22): more addresses match; never across another system or tier."
     ),
     "remove_unused_object": "Delete an object nothing uses.",
 }
